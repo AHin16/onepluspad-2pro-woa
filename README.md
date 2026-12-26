@@ -2,7 +2,7 @@
 
 [![Release](https://img.shields.io/github/v/release/zlj857857-alt/onepluspad-2pro-woa?style=flat-square&color=2f81f7&label=Latest%20Release)](https://github.com/zlj857857-alt/onepluspad-2pro-woa/releases/latest)
 [![Platform](https://img.shields.io/badge/SoC-Snapdragon%208%20Elite%20(SM8750)-30363d?style=flat-square)](#适用机型)
-[![OS](https://img.shields.io/badge/OS-Windows%2011%20ARM64-0078d4?style=flat-square)](#硬件支持)
+[![OS](https://img.shields.io/badge/OS-Windows%2011%2026H1%20ARM64-0078d4?style=flat-square)](#适用机型)
 [![TestSigning](https://img.shields.io/badge/TestSigning-Off-2ea043?style=flat-square)](#核心特性)
 
 一加平板 2 Pro（`OPD2413`）与 OPPO Pad 4 Pro（`OPD2409`）的 Windows 11 ARM64 硬件支持仓库，提供**双机通用免测试模式 UEFI** 与 **21 合 1 标准驱动包**。
@@ -18,7 +18,7 @@
 | **一加平板 2 Pro** | `OPD2413` / `erhai` | Snapdragon 8 Elite (SM8750) | 13.2" 3392 × 2400 · 最高 144 Hz | ✅ |
 | **OPPO Pad 4 Pro** | `OPD2409` | Snapdragon 8 Elite (SM8750) | 13.2" 3392 × 2400 · 最高 144 Hz | ✅ |
 
-> 两款机型共用同一份双机通用 UEFI 镜像与 21 合 1 标准驱动包。
+> 两款机型共用同一份双机通用 UEFI 镜像与 21 合 1 标准驱动包。全部驱动均基于 **Windows 11 26H1（ARM64）** 完成适配与实机测试，建议优先使用 **Windows 11 26H1** 系统以获得最佳兼容性与稳定性。
 
 ---
 
@@ -116,10 +116,11 @@
 
 ## 说明与致谢
 
+- **推荐系统版本**：本仓库全部驱动均在 **Windows 11 26H1（ARM64）** 环境下完成适配与实机验证，强烈建议使用 **Windows 11 26H1**，其它版本系统可能因内核或框架接口差异出现兼容问题。
 - **外设反馈**：维护者暂缺原装手写笔与 USB-C 外接显示器实物，欢迎持有外设的用户在 [Issues](../../issues) 反馈实测结果。
 - **版本配套**：驱动内核、用户态组件与签名目录按版本配套打包，建议整套更新，避免混用跨版本单文件。
 - **免责声明**：本仓库仅提供社区维护的引导固件与硬件驱动，不分发任何 Windows 系统镜像；刷写与系统部署请提前备份数据并自行承担风险。
 - **致谢**：
-  - 特别感谢 [**AnyLaySys**](https://github.com/AnyLaySys) 开源的一加 Ace 5 Pro 项目（[woa_oneplus_ace5_pro](https://github.com/AnyLaySys/woa_oneplus_ace5_pro) 与 [uefi_oneplus_ace5_pro](https://github.com/AnyLaySys/uefi_oneplus_ace5_pro)），本项目在 SM8750 平台驱动框架、多模块实现与 UEFI/ACPI 架构上大量参考并借鉴了其开源工作。
-  - 感谢 [**yzddmr6**](https://github.com/yzddmr6) 团队在一加平板 2 Pro（`erhai`）主线 Linux 与硬件逆向研究方面的开源资料。
-  - 感谢 **Mesa 3D**（Turnip / Zink）及 **Windows on Arm** 社区开发者；第三方许可与组件声明见 [NOTICE.md](NOTICE.md)。
+  - 特别感谢 [**AnyLaySys**](https://github.com/AnyLaySys) 开源的一加 Ace 5 Pro 项目（[woa_oneplus_ace5_pro](https://github.com/AnyLaySys/woa_oneplus_ace5_pro) 与 [uefi_oneplus_ace5_pro](https://github.com/AnyLaySys/uefi_oneplus_ace5_pro)），本项目在 SM8750 平台驱动框架、多模块实现与 UEFI/ACPI 架构上大量参考并借鉴了其开源成果。
+  - 感谢 [**yzddmr6**](https://github.com/yzddmr6) 团队在一加平板 2 Pro（`erhai`）主线 Linux 与硬件研究方面的开源资料。
+  - 感谢 **Mesa 3D**（Turnip / Zink）与 **Windows on Arm** 社区开发者；第三方许可与组件声明见 [NOTICE.md](NOTICE.md)。
