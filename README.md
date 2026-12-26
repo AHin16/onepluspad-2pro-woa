@@ -1,74 +1,122 @@
-# OnePlus Pad 2 Pro / OPPO Pad 4 Pro — Windows 11 ARM64
+# OnePlus Pad 2 Pro / OPPO Pad 4 Pro · Windows 11 ARM64
 
-[![Latest Release](https://img.shields.io/github/v/release/zlj857857-alt/onepluspad-2pro-woa?style=flat-square&label=Release)](https://github.com/zlj857857-alt/onepluspad-2pro-woa/releases/latest)
-[![Platform](https://img.shields.io/badge/Platform-SM8750%20%7C%20ARM64-informational?style=flat-square)](#适用设备)
-[![Changelog](https://img.shields.io/badge/Docs-Changelog-blue?style=flat-square)](CHANGELOG.md)
+[![Release](https://img.shields.io/github/v/release/zlj857857-alt/onepluspad-2pro-woa?style=flat-square&color=2f81f7&label=Latest%20Release)](https://github.com/zlj857857-alt/onepluspad-2pro-woa/releases/latest)
+[![Platform](https://img.shields.io/badge/SoC-Snapdragon%208%20Elite%20(SM8750)-30363d?style=flat-square)](#适用机型)
+[![OS](https://img.shields.io/badge/OS-Windows%2011%20ARM64-0078d4?style=flat-square)](#硬件支持)
+[![TestSigning](https://img.shields.io/badge/TestSigning-Off-2ea043?style=flat-square)](#核心特性)
 
-本项目提供面向 **一加平板 2 Pro（OPD2413）** 与 **OPPO Pad 4 Pro（OPD2409）** 的 Windows 11 ARM64 硬件支持包，包含双机通用免测试模式 UEFI 引导固件以及全套 21 合 1 Windows 内核/用户态硬件驱动。
+一加平板 2 Pro（`OPD2413`）与 OPPO Pad 4 Pro（`OPD2409`）的 Windows 11 ARM64 硬件支持仓库，提供**双机通用免测试模式 UEFI** 与 **21 合 1 标准驱动包**。
 
-> 版本变更记录请查看 [CHANGELOG.md](CHANGELOG.md) 或前往 [Releases](https://github.com/zlj857857-alt/onepluspad-2pro-woa/releases) 页面获取最新打包文件。
+> [最新下载](https://github.com/zlj857857-alt/onepluspad-2pro-woa/releases/latest) · [更新记录](CHANGELOG.md) · [问题反馈](../../issues) · [贡献说明](CONTRIBUTING.md)
 
-## 适用设备
+---
 
-| 机型 | 型号 / 代号 | 芯片平台 | 屏幕规格 | 固件与驱动兼容 |
-| --- | --- | --- | --- | --- |
-| 一加平板 2 Pro | `OPD2413` / `erhai` | Snapdragon 8 Elite (SM8750) | 13.2" 3392 × 2400 (最高 144 Hz) | 完整支持 |
-| OPPO Pad 4 Pro | `OPD2409` | Snapdragon 8 Elite (SM8750) | 13.2" 3392 × 2400 (最高 144 Hz) | 共用同一套 UEFI 与驱动 |
+## 适用机型
 
-## 功能概览
+| 机型 | 型号 / 代号 | 处理器 | 屏幕规格 | 兼容状态 |
+| --- | --- | --- | --- | :---: |
+| **一加平板 2 Pro** | `OPD2413` / `erhai` | Snapdragon 8 Elite (SM8750) | 13.2" 3392 × 2400 · 最高 144 Hz | ✅ |
+| **OPPO Pad 4 Pro** | `OPD2409` | Snapdragon 8 Elite (SM8750) | 13.2" 3392 × 2400 · 最高 144 Hz | ✅ |
 
-### 1. 固件与底层平台
-- **双机通用免测试模式 UEFI**：同一份固件兼容上述两款机型，保持系统 `testsigning=No`（无桌面测试水印），开机初始化满频 LPDDR5X（4.76 GHz）及完整 ACPI / SMMU 硬件描述。
-- **电源、调频与温控**：提供原生 3 档 CPU 电源调度（PEP + PSCI OSI 集群深睡）、DDR 动态调频与 6 温区原生温控保护；支持息屏低功耗降轨与实体电源键息屏唤醒。
-- **算力与调试**：集成 Hexagon NPU MCDM 驱动及通用 ARM64 Android ADB / Fastboot WinUSB 驱动。
+> 两款机型共用同一份双机通用 UEFI 镜像与 21 合 1 标准驱动包。
 
-### 2. 图形渲染与视频硬解
-- **Adreno 830 WDDM 3.1**：自研内核驱动与用户态图形栈，原生提供 Direct3D 11、Direct3D 12（Shader Model 6.6）、Vulkan 1.4（Mesa Turnip）与 OpenGL 4.6（Mesa Zink），同时支持 x64 应用经 ARM64EC 走硬件渲染路径。
-- **高刷与多屏显示**：内置双 DSI 屏幕支持 60 / 90 / 120 / 144 Hz 刷新率切换、硬件光标与无黑边缩放；集成 USB-C DisplayPort 1.4 Alt Mode 外接显示器管线（支持扩展、镜像与仅第二屏，最高 4K60 / 1440p144）。
-- **Iris VPU35 硬解**：支持 H.264、HEVC、VP9 与 AV1 硬件视频解码，满足本地 4K 与网页端 8K60 AV1 流畅播放。
+---
 
-### 3. 输入与外设生态
-- **触控与手写笔**：NT36536 十指触控、息屏停扫、合盖防误锁及触摸键盘补弹工具；适配原装手写笔 16384 级压感、倾角、防误触/防粘笔、磁吸无线充电与后台 BLE 自动激活守护。
-- **原装磁吸键盘**：适配 OPD2413 R11.8.1 原装磁吸键盘、PTP 精密触控板（多指手势与高精度滚轮）及蓝牙分离模式鼠标桥接。
-- **连接与供电**：内置完整固件的 WCN7861 Wi-Fi 7 与蓝牙 UART（保留原机蓝牙 MAC）、SuperVOOC / PPS 双电荷泵快充、ADSP 电量计以及 USB 3.0 扩展坞自愈支持。
+## 核心特性
 
-### 4. 影音与传感
-- **音频与闪光灯**：内置多扬声器（AW88261）输出、双麦克风录音与 PM8550 手电筒控制。
-- **相机与传感器**：前后双摄可调用成像；加速度计、陀螺仪、光感等 9 路传感器与系统自动旋屏联动。
+<table>
+<tr>
+<td width="50%" valign="top">
 
-## 硬件状态一览
+### 🖥️ 显卡与高刷显示
+- **Adreno 830 WDDM 3.1**：原生 D3D11 / D3D12 (SM 6.6)
+- **开放图形栈**：Mesa Turnip (Vulkan 1.4) + Zink (OpenGL 4.6)
+- **视频硬解**：Iris VPU35，支持 4K / 8K60 AV1 硬件解码
+- **多屏与高刷**：内置 60–144 Hz + USB-C DP 1.4 外接投屏
 
-| 硬件模块 | 当前状态 | 备注 |
-| --- | --- | --- |
-| UEFI 引导与免测试模式 | 可用 | 双机通用，`testsigning=No` 无水印 |
-| CPU / DDR / 6 温区温控 | 可用 | 最高 4.32 GHz / 4.76 GHz，支持深睡与过热保护 |
-| 内置屏幕与亮度调节 | 可用 | 3392 × 2400，60 / 90 / 120 / 144 Hz，双背光原生调光 |
-| GPU 渲染与视频硬解 | 可用 | D3D11 / D3D12 / Vulkan 1.4 / OpenGL 4.6 + AV1 8K60 硬解 |
-| 多点触控与实体按键 | 可用 | 息屏停扫、合盖防误锁、电源键息屏/亮屏 |
-| 原装磁吸键盘与触控板 | 可用 | 含蓝牙分离模式鼠标桥接与合盖联动 |
-| Wi-Fi 7 / 蓝牙 / USB 3.0 | 可用 | 固件内置，支持扩展坞与 OTG 供电 |
-| 电池电量与快充 | 可用 | 支持 SuperVOOC / PPS / USB PD |
-| 扬声器 / 麦克风 / 传感器 / 手电筒 | 可用 | 支持 9 路传感器与四向自动旋屏 |
-| Hexagon NPU / Android WinUSB | 可用 | MCDM 与 ADB / Fastboot 驱动就绪 |
-| 原装手写笔与磁吸笔充 | 待实物验证 | 驱动、压感/倾角/防粘笔及 WinRT BLE 守护已集成 |
-| USB-C 外接显示器（DP 1.4） | 待实物验证 | AUX / PHY / DPU 双屏管线与 EDID 透传已集成 |
-| 前后摄像头 | 部分限制 | 可正常成像，后摄连续自动对焦待后续补充 |
+</td>
+<td width="50%" valign="top">
 
-## 发布内容
+### ⚡ 固件与性能调度
+- **免测试模式**：双机通用 UEFI，`testsigning=No` 无水印
+- **满血平台**：8 核 4.32 GHz + LPDDR5X 4.76 GHz 动态调频
+- **省电与温控**：原生 3 档 PEP + PSCI OSI 深睡，6 温区温控
+- **完整生态**：内置 Hexagon NPU 与 Android WinUSB 驱动
 
-所有编译打包产物发布于 [**Releases**](https://github.com/zlj857857-alt/onepluspad-2pro-woa/releases/latest)，每次发布包含以下三个文件：
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
 
-- **21 合 1 标准驱动包**（`Erhai-WoA-Drivers-Standard-*.zip`）：全套统一签名的驱动、所需原厂固件及配套后台工具。
-- **双机通用 UEFI 镜像**（`erhai-uefi-*-rootdse-universal.zip`）：适用于一加平板 2 Pro 与 OPPO Pad 4 Pro 的免测试模式 UEFI。
-- **校验清单**（`SHA256SUMS.txt`）：发布压缩包的 SHA-256 校验值。
+### ⌨️ 触控与原装外设
+- **触控屏**：10 指触控、息屏停扫、合盖防误锁、键盘补弹
+- **原装磁吸键盘**：适配 R11.8.1 键盘、精密触控板与蓝牙分离桥接
+- **原装手写笔**：16384 级压感/倾角、磁吸笔充、BLE 自动激活
 
-## 注意事项与反馈
+</td>
+<td width="50%" valign="top">
 
-- **外设实测反馈**：由于维护者暂缺原装手写笔与 USB-C 外接显示器实物，相关链路已完成代码实现与离线验证，欢迎持对应外设的用户通过 [Issues](../../issues) 反馈实机表现。
-- **整包配套**：显卡内核驱动、用户态运行库与签名目录存在版本依赖，更新时建议保持整包同步，避免跨版本混用单文件。
-- **项目声明**：本项目为社区维护的硬件移植与驱动工程，与 Microsoft、Qualcomm、OnePlus、OPPO 无官方关联，仓库仅提供驱动与引导固件，不分发任何 Windows 系统镜像。使用前请自行做好设备数据备份并自行承担刷机风险。
+### 🔋 连接与快充扩展
+- **无线通信**：WCN7861 Wi-Fi 7 + 蓝牙 UART（原机 MAC、固件内置）
+- **快充与电量**：ADSP 电量计 + SuperVOOC / PPS 双电荷泵快充
+- **USB 扩展**：USB 3.0 扩展坞自愈 + 5 V OTG 供电
 
-## 致谢与参考
+</td>
+</tr>
+</table>
 
-- 硬件参考受益于社区在 SM8750 / `erhai` 平台上的开源研究（包括 `yzddmr6` 的主线 Linux 相关资料）、Mesa 3D（Turnip / Zink）以及 Windows on Arm 社区项目。
-- 参与协作与反馈规范见 [CONTRIBUTING.md](CONTRIBUTING.md)，第三方许可声明见 [NOTICE.md](NOTICE.md)。
+---
+
+## 硬件支持
+
+状态说明：✅ 实机验证可用　　🟡 已适配（待实物反馈 / 部分限制）
+
+### 基础平台与显示
+
+| 状态 | 模块 | 说明 |
+| :---: | --- | --- |
+| ✅ | **UEFI 引导** | 双机通用免测试模式（`testsigning=No`），开机满频内存并上报完整 ACPI 表 |
+| ✅ | **CPU / DDR / 温控** | 8 核全开（最高 4.32 GHz）、DDR 动态调频、6 温区温度读取与过热保护 |
+| ✅ | **屏幕与背光** | 3392 × 2400，支持 60 / 90 / 120 / 144 Hz 切换、双背光原生调光与电源键息屏唤醒 |
+| ✅ | **显卡与硬解** | D3D11 / D3D12 / Vulkan 1.4 / OpenGL 4.6（含 ARM64EC），支持 H.264 / HEVC / VP9 / AV1 硬解 |
+| 🟡 | **外接显示器** | 已集成 USB-C DP 1.4（最高 4K60 / 1440p144，扩展/镜像/仅第二屏），待实物外接屏反馈 |
+
+### 输入、无线与外设
+
+| 状态 | 模块 | 说明 |
+| :---: | --- | --- |
+| ✅ | **多点触控与按键** | NT36536 十指触控、息屏停扫省电、合盖霍尔防误锁、实体电源/音量键 |
+| ✅ | **原装磁吸键盘** | OPD2413 R11.8.1 磁吸键盘、PTP 精密触控板手势/滚轮、合盖联动与蓝牙分离桥接 |
+| ✅ | **Wi-Fi 7 与蓝牙** | 高通 WCN7861 Wi-Fi 7 与蓝牙 UART，内置完整固件，保留原机蓝牙 MAC |
+| ✅ | **USB-C 与扩展坞** | USB 3.0 外设、多功能扩展坞防断连自愈与 5 V OTG 供电 |
+| 🟡 | **原装手写笔** | 已集成 16384 级压感/倾角/防粘笔、CPS8601 笔充与 WinRT BLE 自动激活守护，待实物笔反馈 |
+
+### 电源、影音与算力
+
+| 状态 | 模块 | 说明 |
+| :---: | --- | --- |
+| ✅ | **电池与快充** | ADSP 电量计，支持 SuperVOOC、PPS 双电荷泵快充与常规 USB PD 充电 |
+| ✅ | **音频与手电筒** | AW88261 多扬声器外放、内置麦克风录音、PM8550 闪光灯/手电筒控制 |
+| ✅ | **传感器与 NPU** | 9 路传感器与四向自动旋屏、Hexagon NPU MCDM、通用 ARM64 Android WinUSB |
+| 🟡 | **前后摄像头** | 前后双摄可正常成像，后置摄像头连续自动对焦待后续完善 |
+
+---
+
+## 发布文件
+
+最新打包产物均托管在 [**Releases 页面**](https://github.com/zlj857857-alt/onepluspad-2pro-woa/releases/latest)，各版具体变动见 [CHANGELOG.md](CHANGELOG.md)。
+
+| 文件 | 说明 |
+| --- | --- |
+| `Erhai-WoA-Drivers-Standard-*.zip` | 21 合 1 免测试模式标准驱动包（统一签名驱动 + 内嵌原厂固件 + 守护工具） |
+| `erhai-uefi-*-rootdse-universal.zip` | 一加平板 2 Pro / OPPO Pad 4 Pro 双机通用免测试模式 UEFI 镜像 |
+| `SHA256SUMS.txt` | 发布压缩包 SHA-256 校验清单 |
+
+---
+
+## 说明与致谢
+
+- **外设反馈**：维护者暂缺原装手写笔与 USB-C 外接显示器实物，欢迎持有外设的用户在 [Issues](../../issues) 反馈实测结果。
+- **版本配套**：驱动内核、用户态组件与签名目录按版本配套打包，建议整套更新，避免混用跨版本单文件。
+- **免责声明**：本仓库仅提供社区维护的引导固件与硬件驱动，不分发任何 Windows 系统镜像；刷写与系统部署请提前备份数据并自行承担风险。
+- **致谢**：感谢社区在 SM8750 / `erhai` 平台上的开源硬件研究（包括 `yzddmr6` 的主线 Linux 相关资料）、Mesa 3D 与 Windows on Arm 社区开发者；第三方许可与声明见 [NOTICE.md](NOTICE.md)。
