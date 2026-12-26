@@ -119,4 +119,7 @@
 - **外设反馈**：维护者暂缺原装手写笔与 USB-C 外接显示器实物，欢迎持有外设的用户在 [Issues](../../issues) 反馈实测结果。
 - **版本配套**：驱动内核、用户态组件与签名目录按版本配套打包，建议整套更新，避免混用跨版本单文件。
 - **免责声明**：本仓库仅提供社区维护的引导固件与硬件驱动，不分发任何 Windows 系统镜像；刷写与系统部署请提前备份数据并自行承担风险。
-- **致谢**：感谢社区在 SM8750 / `erhai` 平台上的开源硬件研究（包括 `yzddmr6` 的主线 Linux 相关资料）、Mesa 3D 与 Windows on Arm 社区开发者；第三方许可与声明见 [NOTICE.md](NOTICE.md)。
+- **致谢**：
+  - 特别感谢 [**AnyLaySys**](https://github.com/AnyLaySys) 开源的一加 Ace 5 Pro 项目（[woa_oneplus_ace5_pro](https://github.com/AnyLaySys/woa_oneplus_ace5_pro) 与 [uefi_oneplus_ace5_pro](https://github.com/AnyLaySys/uefi_oneplus_ace5_pro)），本项目在 SM8750 平台驱动框架、多模块实现与 UEFI/ACPI 架构上大量参考并借鉴了其开源工作。
+  - 感谢 [**yzddmr6**](https://github.com/yzddmr6) 团队在一加平板 2 Pro（`erhai`）主线 Linux 与硬件逆向研究方面的开源资料。
+  - 感谢 **Mesa 3D**（Turnip / Zink）及 **Windows on Arm** 社区开发者；第三方许可与组件声明见 [NOTICE.md](NOTICE.md)。
