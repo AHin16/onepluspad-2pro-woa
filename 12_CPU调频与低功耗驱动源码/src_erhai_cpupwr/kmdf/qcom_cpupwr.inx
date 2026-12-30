@@ -1,0 +1,40 @@
+[Version]
+Signature="$WINDOWS NT$"
+Class=System
+ClassGuid={4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider=%Provider%
+DriverVer=11/22/2026,26.11.22.11
+CatalogFile=qcom_cpupwr.cat
+PnpLockdown=1
+
+[DestinationDirs]
+DefaultDestDir=13
+[SourceDisksNames]
+1=%Disk%,,,
+[SourceDisksFiles]
+qcom_cpupwr.sys=1
+
+[Manufacturer]
+%Provider%=Qualcomm,NT$ARCH$
+[Qualcomm.NT$ARCH$]
+%Service%=CpuPower,ROOT\QCOM_CPUPWR
+
+[CpuPower.NT]
+CopyFiles=CopyDriver
+[CopyDriver]
+qcom_cpupwr.sys
+[CpuPower.NT.Services]
+DelService=qcom_cpupower
+AddService=qcom_cpupwr,0x00000002,CpuPowerService
+[CpuPowerService]
+DisplayName=%Service%
+ServiceType=1
+StartType=0
+ErrorControl=1
+LoadOrderGroup="Boot Bus Extender"
+ServiceBinary=%13%\qcom_cpupwr.sys
+
+[Strings]
+Provider="AnyLaySys"
+Disk="Qualcomm SM8750 CPU Power Driver"
+Service="Qualcomm SM8750 CPU Power Management"

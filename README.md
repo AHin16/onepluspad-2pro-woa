@@ -114,6 +114,33 @@
 
 ---
 
+## 源码目录
+
+仓库已开源 UEFI 固件源码与核心驱动源码（不含 `17` Android ADB/Fastboot INF、`18` GPT 分区保护、`20` 配套桌面工具、安卓容器及各类一键安装/打包脚本）：
+
+| 目录 | 说明 |
+| --- | --- |
+| `00_UEFI固件源码/` | SM8750 / Erhai UEFI 固件源码与 EDK2 `Mu_Basecore` |
+| `01_SMMU总线驱动源码/` | `qcom_smmu` SMMU 总线映射驱动源码 |
+| `02_屏幕背光驱动源码/` | `erhai_bl` 双 KTZ8868 背光驱动源码 |
+| `03_触控与手写笔驱动源码/` | `erhai_touch` 触控/手写笔驱动与 `ErhaiPenBridge.cs` 源码 |
+| `04_实体按键驱动源码/` | `erhai_btn` / `qcom_keys` 实体按键驱动源码 |
+| `05_电池电量计驱动源码/` | `erhai_batt` 电池电量计驱动源码 |
+| `06_音频功放快充与笔充驱动源码/` | `sia9177` 音频、快充、笔充与手电筒整合驱动源码 |
+| `07_传感器驱动源码/` | `qcom_sensors` 传感器驱动源码 |
+| `08_WiFi无线网卡驱动源码/` | `qcom_wlan` WCN7861 Wi-Fi 驱动源码 |
+| `09_蓝牙驱动源码/` | `qcom_bt` WCN7861 蓝牙驱动源码 |
+| `10_显卡与外接DP投屏驱动源码/` | `qcom_gpu` Adreno 830 KMD/UMD 与 DP 投屏源码 |
+| `11_NPU神经网络驱动源码/` | `qcom_npu` / `qcom_npu_mcdm` NPU 驱动源码 |
+| `12_CPU调频与低功耗驱动源码/` | `qcom_cpupwr` CPU 调频与低功耗驱动源码 |
+| `13_DDR内存调频驱动源码/` | `qcom_ddrpwr` DDR 动态调频驱动源码 |
+| `14_温控与热区驱动源码/` | `qcom_thermal` 温控与热区驱动源码 |
+| `15_磁吸键盘与蓝牙桥接驱动源码/` | `erhai_pogo_kb` 磁吸键盘/触控板与蓝牙桥接源码 |
+| `16_前后摄像头驱动源码/` | `qcom_cam` 前后摄像头驱动源码 |
+| `shared_inc/` | 跨驱动公共头文件 |
+
+---
+
 ## 发布文件
 
 最新打包产物均托管在 [**Releases 页面**](https://github.com/zlj857857-alt/onepluspad-2pro-woa/releases/latest)，各版本详细改动请查阅 [CHANGELOG.md](CHANGELOG.md)。

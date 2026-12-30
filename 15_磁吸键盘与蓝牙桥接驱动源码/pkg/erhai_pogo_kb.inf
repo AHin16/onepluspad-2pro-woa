@@ -1,0 +1,63 @@
+; OnePlus Pad 2 Pro (OPD2413 / erhai / SM8750) Pogo Keyboard & Touchpad Driver
+; Based on OPD2413-Pogo-WoA R11.8.1 (0.8.3.18 KMDF 1.33 + VHF + HiRes Scroll + BT Bridge)
+[Version]
+Signature="$WINDOWS NT$"
+Class=HIDClass
+ClassGuid={745A17A0-74D3-11D0-B6FE-00A0C90F57DA}
+Provider=%Provider%
+DriverVer=12/26/2026,26.12.26.1742
+CatalogFile=erhai_pogo_kb.cat
+PnpLockdown=1
+
+[Manufacturer]
+%Mfg%=Models,NTarm64.10.0...26100
+
+[Models.NTarm64.10.0...26100]
+%Device%=Install,ACPI\ERKB8750
+
+[SourceDisksNames]
+1=%Disk%,,,
+
+[SourceDisksFiles]
+erhai_pogo_kb.sys=1
+
+[DestinationDirs]
+Payload=13
+
+[Install.NT]
+CopyFiles=Payload
+
+[Payload]
+erhai_pogo_kb.sys
+
+[Install.NT.HW]
+AddReg=VirtualHid
+
+[VirtualHid]
+HKR,,LowerFilters,0x00010008,"vhf"
+
+[Install.NT.Services]
+AddService=erhai_pogo_kb,0x00000002,Service
+
+[Service]
+DisplayName=%Device%
+ServiceType=1
+StartType=3
+ErrorControl=1
+ServiceBinary=%13%\erhai_pogo_kb.sys
+AddReg=ServiceParams
+
+[ServiceParams]
+HKR,Parameters,UpstreamVersion,0x00000000,"OPD2413-Pogo-WoA R11.8.1 (0.8.3.18)"
+
+[Install.NT.Wdf]
+KmdfService=erhai_pogo_kb,Framework
+
+[Framework]
+KmdfLibraryVersion=1.33
+
+[Strings]
+Provider="Cc"
+Mfg="Cc"
+Device="OnePlus Pad 2 Pro Pogo Magnetic Keyboard & Touchpad (OPD2413 R11.8.1 / Cc)"
+Disk="OnePlus Pad 2 Pro Pogo Keyboard Driver (Cc)"

@@ -1,0 +1,26 @@
+[Version]
+Signature="$WINDOWS NT$"
+Class=System
+ClassGuid={4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider=%Provider%
+DriverVer=12/23/2026,26.12.23.1
+CatalogFile=erhai_thermal_stub.cat
+PnpLockdown=1
+
+[Manufacturer]
+%Manufacturer%=Erhai,NTARM64.10.0...22000
+
+[Erhai.NTARM64.10.0...22000]
+%SkinDesc%=ErhaiThermalStub,ACPI\HMRS0004
+%BtmpDesc%=ErhaiThermalStub,ACPI\HMRS0005
+
+[ErhaiThermalStub.NT]
+
+[ErhaiThermalStub.NT.Services]
+AddService=,2
+
+[Strings]
+Provider="Cc"
+Manufacturer="Qualcomm"
+SkinDesc="Qualcomm SM8750 Skin Thermal ACPI Stub"
+BtmpDesc="Qualcomm SM8750 Battery Thermal ACPI Stub"

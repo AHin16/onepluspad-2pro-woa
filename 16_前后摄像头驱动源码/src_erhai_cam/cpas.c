@@ -1,0 +1,149 @@
+#include "cam.h"
+#include "crm-vote.h"
+#include "mnoc-qos.h"
+#include "../platform/lock.h"
+
+static const ULONG PerfDomains[]={2,6,7};
+
+static NTSTATUS CamMnocQos(CAM *c) {
+    if(c->DmaActive||c->RxActive||c->ScmPending||c->TbuPending||c->CrmPending)return STATUS_DEVICE_BUSY;
+    if(!c->Powered||!c->BusOn||!c->CrmOwned)return STATUS_DEVICE_NOT_READY;
+    PLATFORM_LOCK_GUARD guard={0};NTSTATUS status=PlatformLockAcquire(&guard,FALSE);
+    if(status!=STATUS_SUCCESS)return status;
+    PUCHAR b=c->Base[CamMnoc];
+    for(ULONG i=0;i<RTL_NUMBER_OF(CamMnocQosRegs);i++) {
+        ULONG offset=CamMnocQosRegs[i],original=CamRead(b,offset),requested=CamMnocQosValue(i,original);
+
+        if(original!=requested)status=CamSave(c,b,offset,requested);
+        ULONG observed=CamRead(b,offset);
+        if(NT_SUCCESS(status)&&(observed&CAM_MNOC_QOS_MASK)!=(requested&CAM_MNOC_QOS_MASK))status=STATUS_IO_DEVICE_ERROR;
+        if(!NT_SUCCESS(status))break;
+    }
+    NTSTATUS released=PlatformLockRelease(&guard);
+    return NT_SUCCESS(status)?released:status;
+}
+
+NTSTATUS CamCrmOn(CAM *c) {
+    if(c->CrmPending)return STATUS_DEVICE_BUSY;
+    if(c->CrmOwned)return STATUS_SUCCESS;
+    PUCHAR crm=c->Base[CamCrm];
+    if((CamRead(crm,0x4d00)>>16)!=2||!(CamRead(crm,0x4d0c)&1)||
+       !((CamRead(crm,0x4d04)>>20)&15)||((CamRead(crm,0x4d08)>>26)&31)<2)return STATUS_REVISION_MISMATCH;
+    ULONG hwCount=(CamRead(crm,0x4d04)>>16)&15;
+    if(hwCount!=3)return STATUS_REVISION_MISMATCH;
+    for(ULONG i=0;i<hwCount;i++)if(CamRead(crm,0xdc+i*0x29c))return STATUS_DEVICE_BUSY;
+    for(ULONG i=0;i<hwCount;i++) {
+        ULONG offset=0xe4+i*0x29c;
+
+        NTSTATUS configured=CamSave(c,crm,offset,CamRead(crm,offset)|1);
+
+        if(!NT_SUCCESS(configured))return configured;
+    }
+    if(CamRead(crm,0x254)&1)return STATUS_DEVICE_BUSY;
+    c->CrmOriginal=CamRead(crm,0x21c);
+    c->CrmBwStates[0]=CamRead(crm,0x220);c->CrmBwStates[1]=CamRead(crm,0x224);
+    c->CrmOwned=TRUE;c->CrmPending=TRUE;c->CrmPendingIrq=0x24c;
+
+    NTSTATUS status=CamCrmCommand(crm,400);
+
+    if(!NT_SUCCESS(status))return status;
+    c->CrmPending=FALSE;
+    const ULONG bwStates[]={0xe0000190u,0xe0000190u};
+    status=CamCrmStates(crm,0x21c,bwStates);
+    if(!NT_SUCCESS(status))return status;
+    for(ULONG i=0;i<RTL_NUMBER_OF(PerfDomains);i++) {
+        ULONG domain=PerfDomains[i],offset=0x11c+domain*0x20;
+        ULONG cfg=CamRead(crm,0x2768+domain*0x210);
+        if(cfg!=(i?0x108u:0x601u)||((CamRead(crm,0x4d04)>>8)&15)<=domain)return STATUS_REVISION_MISMATCH;
+        if(CamRead(crm,offset+0x18)&1)return STATUS_DEVICE_BUSY;
+        c->CrmPerfOriginal[i]=CamRead(crm,offset)&7;
+        c->CrmPerfStates[i][0]=CamRead(crm,offset+4)&7;c->CrmPerfStates[i][1]=CamRead(crm,offset+8)&7;
+        c->CrmPerfMask|=1u<<i;
+        c->CrmPending=TRUE;c->CrmPendingIrq=offset+0x10;
+
+        ULONG perf=c->CrmPerfOriginal[i]?c->CrmPerfOriginal[i]:1;
+        status=CamCrmTransfer(crm,offset,perf);
+
+        if(!NT_SUCCESS(status))return status;
+        c->CrmPending=FALSE;
+        ULONG states[]={perf,perf};
+        status=CamCrmStates(crm,offset,states);
+        if(!NT_SUCCESS(status))return status;
+    }
+    return STATUS_SUCCESS;
+}
+
+NTSTATUS CamBusOn(CAM *c) {
+    if(c->BusOn)return STATUS_SUCCESS;
+    if(c->DmaActive||c->RxActive)return STATUS_DEVICE_BUSY;
+    NTSTATUS status=CamCrmOn(c);
+    if(!NT_SUCCESS(status))return status;
+    PUCHAR p=c->Base[CamCpas];
+    status=CamSave(c,p,0xec,0);
+    if(!NT_SUCCESS(status))return status;
+    c->BusOn=TRUE;
+    status=CamSave(c,p,0xf4,0);
+    if(!NT_SUCCESS(status))return status;
+
+    status=CamWait(p,0xf0,1,0,20000);
+
+    if(!NT_SUCCESS(status)){return status;}
+    status=CamWait(p,0xf8,1,0,20000);
+
+    if(!NT_SUCCESS(status)){return status;}
+    status=CamMnocQos(c);if(!NT_SUCCESS(status))return status;
+    CamDelay(1);CamWrite(p,0xec,1);CamWrite(p,0xf4,1);
+    if(CamRead(p,0)!=0x00090800||CamRead(p,4)!=0x10000000)return STATUS_REVISION_MISMATCH;
+
+    status=CamWait(p,0xf0,1,1,20000);
+    if(NT_SUCCESS(status)) {
+        status=CamWait(p,0xf8,1,1,20000);
+    }
+
+    c->Info.Flags&=~QCAM_QCHANNEL_PENDING;
+    if(status==STATUS_IO_TIMEOUT&&CamRead(p,0)==0x00090800&&CamRead(p,4)==0x10000000&&
+       (CamRead(p,0xec)&1)&&!(CamRead(c->Base[CamCc],0x11300)&0x80000000)&&!(CamRead(c->Base[CamCc],0x11310)&0x80000000)) {
+        c->Info.Flags|=QCAM_QCHANNEL_PENDING;return STATUS_SUCCESS;
+    }
+    return status;
+}
+
+NTSTATUS CamCrmOff(CAM *c) {
+    if(!c->CrmOwned)return STATUS_SUCCESS;
+    PUCHAR crm=c->Base[CamCrm];
+    if(c->CrmPending) {
+        NTSTATUS status=CamWait(crm,c->CrmPendingIrq,1,1,100000);
+        if(!NT_SUCCESS(status))return status;
+        CamWrite(crm,c->CrmPendingIrq+4,1);c->CrmPending=FALSE;
+    }
+    for(ULONG i=RTL_NUMBER_OF(PerfDomains);i>0;i--) {
+        ULONG slot=i-1,offset=0x11c+PerfDomains[slot]*0x20;
+        if(!(c->CrmPerfMask&(1u<<slot)))continue;
+        NTSTATUS restored=CamCrmStates(crm,offset,c->CrmPerfStates[slot]);
+        if(!NT_SUCCESS(restored))return restored;
+        c->CrmPending=TRUE;c->CrmPendingIrq=offset+0x10;
+        restored=CamCrmTransfer(crm,offset,c->CrmPerfOriginal[slot]);
+        if(!NT_SUCCESS(restored))return restored;
+        c->CrmPending=FALSE;c->CrmPerfMask&=~(1u<<slot);
+    }
+    ULONG states[]={c->CrmBwStates[0]|0xe0000000u,c->CrmBwStates[1]|0xe0000000u};
+    NTSTATUS status=CamCrmStates(crm,0x21c,states);
+    if(!NT_SUCCESS(status))return status;
+    c->CrmPending=TRUE;c->CrmPendingIrq=0x24c;
+    status=CamCrmCommand(crm,c->CrmOriginal&0x1fffffffu);
+    if(NT_SUCCESS(status)){c->CrmPending=FALSE;c->CrmOwned=FALSE;}
+    return status;
+}
+
+NTSTATUS CamBusOff(CAM *c) {
+    if(!c->BusOn)return STATUS_SUCCESS;
+
+    CamWrite(c->Base[CamCpas],0xec,0);
+    CamWrite(c->Base[CamCpas],0xf4,0);
+    NTSTATUS status=CamWait(c->Base[CamCpas],0xf0,1,0,50000);
+    ULONG offset=0xf0;
+    if(NT_SUCCESS(status)){offset=0xf8;status=CamWait(c->Base[CamCpas],offset,1,0,50000);}
+
+    if(NT_SUCCESS(status))c->BusOn=FALSE;else c->Faulted=TRUE;
+    return status;
+}

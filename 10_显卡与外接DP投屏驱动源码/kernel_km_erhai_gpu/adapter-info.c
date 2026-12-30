@@ -1,0 +1,273 @@
+#include "adapter.h"
+#include "dpu.h"
+
+const ULONG A830RefreshRates[4]={120,144,90,60};
+ULONG A830RefreshRate(const A830_ADAPTER *a) {return (ULONG)ReadAcquire(&a->RefreshRate);}
+D3DKMDT_VIDEO_SIGNAL_INFO A830SignalAtRate(const A830_ADAPTER *a,ULONG hz) {
+    D3DKMDT_VIDEO_SIGNAL_INFO s={0};s.VideoStandard=D3DKMDT_VSS_OTHER;
+    s.ActiveSize.cx=a->DisplayInfo.Width;s.ActiveSize.cy=a->DisplayInfo.Height;
+    s.TotalSize.cx=s.ActiveSize.cx+80;s.TotalSize.cy=s.ActiveSize.cy+20;
+    s.PixelRate=(UINT64)s.TotalSize.cx*s.TotalSize.cy*hz/10000*10000;
+    s.VSyncFreq.Numerator=(UINT)s.PixelRate;s.VSyncFreq.Denominator=s.TotalSize.cx*s.TotalSize.cy;
+    s.HSyncFreq.Numerator=(UINT)s.PixelRate;s.HSyncFreq.Denominator=s.TotalSize.cx;s.ScanLineOrdering=D3DDDI_VSSLO_PROGRESSIVE;
+
+    return s;
+}
+D3DKMDT_VIDEO_SIGNAL_INFO A830Signal(const A830_ADAPTER *a) {return A830SignalAtRate(a,A830RefreshRate(a));}
+
+BOOLEAN A830RotationSupported(D3DKMDT_VIDPN_PRESENT_PATH_ROTATION rotation) {
+    if(rotation==D3DKMDT_VPPR_IDENTITY)return TRUE;
+    return rotation>=D3DKMDT_VPPR_ROTATE90 && rotation<=D3DKMDT_VPPR_ROTATE270;
+}
+VOID A830Edid(const A830_ADAPTER *a,UCHAR e[128]) {
+    RtlZeroMemory(e,128);for(ULONG i=1;i<7;i++)e[i]=0xff;
+    e[8]=9;e[9]=0xe5;e[10]=0x3e;e[11]=3;e[16]=47;e[17]=36;e[18]=1;e[19]=4;
+    e[20]=A830DpuEnabled((PVOID)a)?0xb5:0xa5;e[21]=7;e[22]=16;e[23]=120;e[24]=2;
+    DXGK_COLORIMETRY c=A830Colorimetry();ULONG points[]={c.RedPoint.cx,c.RedPoint.cy,c.GreenPoint.cx,c.GreenPoint.cy,
+        c.BluePoint.cx,c.BluePoint.cy,c.WhitePoint.cx,c.WhitePoint.cy};
+    for(ULONG i=0;i<8;i++){e[25+i/4]|=(UCHAR)((points[i]&3u)<<(6-(i%4)*2));e[27+i]=(UCHAR)(points[i]>>2);}
+    for(ULONG i=38;i<54;i++)e[i]=1;
+    for(ULONG i=0;i<RTL_NUMBER_OF(A830RefreshRates);i++) {
+        UCHAR *d=e+54+i*18;
+        if(i && !A830DpuCanRefresh((PVOID)a)){d[3]=0x10;continue;}
+        D3DKMDT_VIDEO_SIGNAL_INFO signal=A830SignalAtRate(a,A830RefreshRates[i]);
+        ULONG w=signal.ActiveSize.cx,h=signal.ActiveSize.cy,clock=(ULONG)(signal.PixelRate/10000);
+        d[0]=(UCHAR)clock;d[1]=(UCHAR)(clock>>8);
+        d[2]=(UCHAR)w;d[3]=80;d[4]=(UCHAR)((w>>8)<<4);d[5]=(UCHAR)h;d[6]=20;d[7]=(UCHAR)((h>>8)<<4);
+        d[8]=8;d[9]=16;d[10]=0x22;d[12]=71;d[13]=157;d[17]=0x18;
+    }
+    ULONG sum=0;for(ULONG i=0;i<127;i++)sum+=e[i];e[127]=(UCHAR)(0u-sum);
+}
+BOOLEAN A830PathSupport(D3DKMDT_VIDPN_PRESENT_PATH *path,const DXGKARG_ENUMVIDPNCOFUNCMODALITY *args) {
+    BOOLEAN changed=FALSE;
+    BOOLEAN pivot=args->EnumPivot.VidPnSourceId==path->VidPnSourceId && args->EnumPivot.VidPnTargetId==path->VidPnTargetId;
+    if(!(pivot && args->EnumPivotType==D3DKMDT_EPT_SCALING) && path->ContentTransformation.Scaling==D3DKMDT_VPPS_UNPINNED) {
+        RtlZeroMemory(&path->ContentTransformation.ScalingSupport,sizeof(path->ContentTransformation.ScalingSupport));
+        /* 仅暴露 Identity（原生直扫）与 Stretched（非原生全屏铺满零黑边）：
+           防止 Windows 默认挑选 AspectRatioCenteredMax 导致 16:9/16:10/4:3 出现黑边，
+           同时消除 EnumDisplaySettings 中每个分辨率重复出现 3 条 fixOut=0/1/2 条目的问题。
+           PathValid 仍兼容历史注册表残留的 CENTERED / ASPECTRATIOCENTEREDMAX。 */
+        path->ContentTransformation.ScalingSupport.Identity=1;
+        path->ContentTransformation.ScalingSupport.Stretched=1;
+        changed=TRUE;
+    }
+    if(!(pivot && args->EnumPivotType==D3DKMDT_EPT_ROTATION) && path->ContentTransformation.Rotation==D3DKMDT_VPPR_UNPINNED) {
+        RtlZeroMemory(&path->ContentTransformation.RotationSupport,sizeof(path->ContentTransformation.RotationSupport));
+        path->ContentTransformation.RotationSupport.Identity=1;path->ContentTransformation.RotationSupport.Offset0=1;changed=TRUE;
+        {path->ContentTransformation.RotationSupport.Rotate90=1;path->ContentTransformation.RotationSupport.Rotate180=1;path->ContentTransformation.RotationSupport.Rotate270=1;}
+    }
+    return changed;
+}
+NTSTATUS A830DisplayLayout(const DXGK_DISPLAY_INFORMATION *d,SIZE_T *bytes) {
+    if(!d->Width || !d->Height || d->Width>16384 || d->Height>16384 || d->Pitch<d->Width*4 ||
+        !d->PhysicAddress.QuadPart || (d->ColorFormat!=D3DDDIFMT_A8R8G8B8 && d->ColorFormat!=D3DDDIFMT_X8R8G8B8) ||
+        d->Pitch>A830_SEGMENT_BYTES/d->Height)return STATUS_DEVICE_CONFIGURATION_ERROR;
+    *bytes=(SIZE_T)d->Pitch*d->Height;return STATUS_SUCCESS;
+}
+NTSTATUS APIENTRY A830Query(HANDLE adapter,const DXGKARG_QUERYADAPTERINFO *q) {
+    A830_ADAPTER *a=adapter;
+    if(!q->pOutputData)return STATUS_INVALID_PARAMETER;
+    if(q->Type==DXGKQAITYPE_DRIVERCAPS) {
+        if(q->OutputDataSize<sizeof(DXGK_DRIVERCAPS))return STATUS_BUFFER_TOO_SMALL;
+        DXGK_DRIVERCAPS *c=q->pOutputData;RtlZeroMemory(c,sizeof(*c));
+
+        c->HighestAcceptableAddress.QuadPart=0xFFFFFFFFFFF;
+        c->MemoryManagementCaps.VirtualAddressingSupported=1;c->MemoryManagementCaps.GpuMmuSupported=1;
+        c->MemoryManagementCaps.NonCpuVisiblePrimary=1;
+        c->FlipCaps.FlipOnVSyncMmIo=1;
+        /* SM8750 Dual-DSI Video-Mode DPU 仅在 VSync 边界通过 CTL_FLUSH 原子锁存，
+           不支持帧中异步立即翻页；若声明 FlipImmediate，dxgkrnl 在 DirectFlip/iFlip 下
+           会在 VSync 前提前释放正在扫描的前台缓冲，引发单帧纯黑/纯白闪烁。 */
+        c->FlipCaps.FlipImmediateMmIo=0;
+        c->FlipCaps.FlipIndependent=1;
+        c->MaxQueuedFlipOnVSync=1;
+        c->MaxAllocationListSlotId=127;c->SchedulingCaps.MultiEngineAware=1;
+        c->SchedulingCaps.PreemptionAware=1;c->SchedulingCaps.CancelCommandAware=1;
+        c->GpuEngineTopology.NbAsymetricProcessingNodes=A830_NODE_COUNT;c->WDDMVersion=DXGKDDI_WDDMv3_1;
+        c->PreemptionCaps.GraphicsPreemptionGranularity=D3DKMDT_GRAPHICS_PREEMPTION_DMA_BUFFER_BOUNDARY;
+        c->PreemptionCaps.ComputePreemptionGranularity=D3DKMDT_COMPUTE_PREEMPTION_DMA_BUFFER_BOUNDARY;
+        c->SupportNonVGA=TRUE;c->SupportPerEngineTDR=TRUE;c->SupportSmoothRotation=TRUE;
+        /* 这三项是 dxgkrnl 采纳 MPO/DirectFlip 的前置门控：不置位时 dxgkrnl 会
+           完全跳过 GetMultiPlaneOverlayCaps，dxdiag 就报 MPO MaxPlanes=0。
+           DWM 因拿不到任何 present 路径而主动 ExitProcess(-1)。 */
+        c->SupportMultiPlaneOverlay=TRUE;
+        c->SupportDirectFlip=TRUE;
+        /* dxgkrnl 只要 MaxOverlayPlanes >= 1 且显存段置 DirectFlip=1 即可启用
+           MPO3 + DirectFlip；真实硬件仅单主平面直扫，虚报 2 会诱导 DWM 提交双层
+           或在切出 DirectFlip 时发送禁用单层导致黑屏/冻结。MaxOverlays 为旧 WDDM 1.1
+           CreateOverlay 计数，未实现应置 0。 */
+        c->MaxOverlayPlanes=1;
+        c->MaxOverlays=0;
+        c->SupportMultiPlaneOverlayImmediateFlip=FALSE;
+        c->MaxQueuedMultiPlaneOverlayFlipVSync=1;
+        /* 启用 DPU 12.0 DMA4+DMA5 Stage 6 硬件光标平面（支持 Color BGRA，不兼容形态由 DDI 动态返回 NOT_SUPPORTED 平滑回退软件光标） */
+        c->MaxPointerWidth=256;c->MaxPointerHeight=256;c->PointerCaps.Value=0;c->PointerCaps.Color=1;
+        return STATUS_SUCCESS;
+    }
+    if(q->Type==DXGKQAITYPE_GPUMMUCAPS) {
+        if(q->InputDataSize!=sizeof(DXGK_QUERYGPUMMUCAPSIN) || !q->pInputData || ((DXGK_QUERYGPUMMUCAPSIN *)q->pInputData)->PhysicalAdapterIndex ||
+           q->OutputDataSize<sizeof(DXGK_GPUMMUCAPS))return STATUS_INVALID_PARAMETER;
+        DXGK_GPUMMUCAPS *c=q->pOutputData;RtlZeroMemory(c,sizeof(*c));c->ReadOnlyMemorySupported=1;c->NoExecuteMemorySupported=1;
+        c->CacheCoherentMemorySupported=1;c->PageTableUpdateRequireAddressSpaceIdle=1;
+        c->PageTableUpdateMode=DXGK_PAGETABLEUPDATE_CPU_VIRTUAL;c->VirtualAddressBitCount=39;c->PageTableLevelCount=3;return STATUS_SUCCESS;
+    }
+    if(q->Type==DXGKQAITYPE_PAGETABLELEVELDESC) {
+        if(q->InputDataSize!=sizeof(DXGK_QUERYPAGETABLELEVELDESCIN) || !q->pInputData || q->OutputDataSize<sizeof(DXGK_PAGE_TABLE_LEVEL_DESC))return STATUS_INVALID_PARAMETER;
+        const DXGK_QUERYPAGETABLELEVELDESCIN *in=q->pInputData;if(in->PhysicalAdapterIndex || in->LevelIndex>2)return STATUS_INVALID_PARAMETER;
+        DXGK_PAGE_TABLE_LEVEL_DESC *c=q->pOutputData;RtlZeroMemory(c,sizeof(*c));c->PageTableIndexBitCount=9;
+        c->PageTableSizeInBytes=c->PageTableAlignmentInBytes=PAGE_SIZE;return STATUS_SUCCESS;
+    }
+    if(q->Type==DXGKQAITYPE_DEVICE_TYPE_CAPS) {
+        if(q->OutputDataSize<sizeof(DXGK_DEVICE_TYPE_CAPS))return STATUS_BUFFER_TOO_SMALL;
+        RtlZeroMemory(q->pOutputData,sizeof(DXGK_DEVICE_TYPE_CAPS));return STATUS_SUCCESS;
+    }
+    if(q->Type==DXGKQAITYPE_WDDMDEVICECAPS) {
+        if(q->OutputDataSize<sizeof(DXGK_WDDMDEVICECAPS))return STATUS_BUFFER_TOO_SMALL;
+        DXGK_WDDMDEVICECAPS *c=q->pOutputData;RtlZeroMemory(c,sizeof(*c));c->WDDMVersion=DXGKDDI_WDDMv3_1;return STATUS_SUCCESS;
+    }
+    if(q->Type==DXGKQAITYPE_DISPLAY_DRIVERCAPS_EXTENSION) {
+        if(q->OutputDataSize<sizeof(DXGK_DISPLAY_DRIVERCAPS_EXTENSION))return STATUS_BUFFER_TOO_SMALL;
+        DXGK_DISPLAY_DRIVERCAPS_EXTENSION *c=q->pOutputData;RtlZeroMemory(c,sizeof(*c));
+        /* DWM maps virtual desktop modes onto the native scanout primary.
+           The panel's physical timing and single VidPN path stay native. */
+        c->VirtualModeSupport=1;
+        c->HdrARGB10ScanoutSupport=A830DpuEnabled(a);return STATUS_SUCCESS;
+    }
+    if(q->Type==DXGKQAITYPE_INTEGRATED_DISPLAY_DESCRIPTOR2 || q->Type==DXGKQAITYPE_QUERYCOLORIMETRYOVERRIDES) {
+        if(q->InputDataSize!=sizeof(DXGK_QAITARGETIN) || !q->pInputData)return STATUS_INVALID_PARAMETER;
+        UINT tgt=((const DXGK_QAITARGETIN *)q->pInputData)->TargetId;
+        if(tgt>1)return STATUS_INVALID_PARAMETER;
+        if(tgt==1)return STATUS_NOT_SUPPORTED;
+        BOOLEAN integrated=q->Type==DXGKQAITYPE_INTEGRATED_DISPLAY_DESCRIPTOR2;
+        ULONG bytes=integrated?sizeof(DXGK_QUERYINTEGRATEDDISPLAYOUT2):sizeof(DXGK_COLORIMETRY);
+        if(q->OutputDataSize<bytes)return STATUS_BUFFER_TOO_SMALL;
+        RtlZeroMemory(q->pOutputData,bytes);
+        DXGK_COLORIMETRY *color=q->pOutputData;
+        if(integrated) {
+            DXGK_QUERYINTEGRATEDDISPLAYOUT2 *c=q->pOutputData;color=&c->Colorimetry;
+            c->NativeTiming=A830SignalAtRate(a,120);
+            c->DisplayTechnology=DXGK_DT_OLED;c->IntendedUsage=DXGK_DU_GENERIC;
+            c->DescriptorType=DXGK_DDT_EDID;
+            c->LinkCapabilities.WideColorSpace=c->LinkCapabilities.HighColorSpace=c->LinkCapabilities.DynamicColorSpace=A830DpuEnabled(a);
+        }
+        if(A830DpuEnabled(a))*color=A830Colorimetry();return STATUS_SUCCESS;
+    }
+    if(q->Type==DXGKQAITYPE_NODEPERFDATA) {
+        if(q->InputDataSize!=sizeof(UINT) || !q->pInputData || *(const UINT *)q->pInputData>=A830_NODE_COUNT ||
+           q->OutputDataSize<sizeof(DXGK_NODE_PERFDATA))return STATUS_INVALID_PARAMETER;
+        GPU *g=&a->Hardware;
+        KeWaitForSingleObject(&g->PowerLock,Executive,KernelMode,FALSE,NULL);
+        NTSTATUS status=STATUS_DEVICE_NOT_READY;
+        if(g->Online && g->PerfCount>1) {
+            DXGK_NODE_PERFDATA data={0};
+            data.Frequency=(ULONGLONG)g->PerfKhz[g->PerfIndex]*1000;
+            data.MaxFrequency=data.MaxFrequencyOC=(ULONGLONG)g->PerfKhz[g->PerfCount-1]*1000;
+            RtlCopyMemory(q->pOutputData,&data,sizeof(data));status=STATUS_SUCCESS;
+        }
+        KeReleaseMutex(&g->PowerLock,FALSE);return status;
+    }
+    if(q->Type==DXGKQAITYPE_ADAPTERPERFDATA_CAPS || q->Type==DXGKQAITYPE_ADAPTERPERFDATA) {
+        if(q->InputDataSize!=sizeof(UINT) || !q->pInputData || *(UINT *)q->pInputData)return STATUS_INVALID_PARAMETER;
+        if(q->Type==DXGKQAITYPE_ADAPTERPERFDATA_CAPS) {
+            if(q->OutputDataSize<sizeof(DXGK_ADAPTER_PERFDATACAPS))return STATUS_BUFFER_TOO_SMALL;
+            DXGK_ADAPTER_PERFDATACAPS *c=q->pOutputData;RtlZeroMemory(c,sizeof(*c));c->TemperatureMax=1250;c->TemperatureWarning=990;return STATUS_SUCCESS;
+        }
+        if(q->OutputDataSize<sizeof(DXGK_ADAPTER_PERFDATA))return STATUS_BUFFER_TOO_SMALL;
+        if(!a->Hardware.Thermal)return STATUS_DEVICE_NOT_READY;
+        LONG temperature=GpuTemperature(&a->Hardware);
+        if(temperature==MINLONG)return STATUS_DEVICE_NOT_READY;
+        DXGK_ADAPTER_PERFDATA *d=q->pOutputData;RtlZeroMemory(d,sizeof(*d));
+        d->Temperature=(ULONG)max(temperature,0);d->PowerStateOverride=a->Hardware.Powered;return STATUS_SUCCESS;
+    }
+    if(q->Type==DXGKQAITYPE_PHYSICALADAPTERCAPS) {
+        if(q->OutputDataSize<sizeof(DXGK_PHYSICALADAPTERCAPS))return STATUS_BUFFER_TOO_SMALL;
+        if(q->InputDataSize!=sizeof(DXGK_QUERYPHYSICALADAPTERCAPSIN) || !q->pInputData ||
+            ((DXGK_QUERYPHYSICALADAPTERCAPSIN *)q->pInputData)->PhysicalAdapterIndex)return STATUS_INVALID_PARAMETER;
+        if(!a->Dxgk.DeviceHandle)return STATUS_DEVICE_NOT_READY;
+        DXGK_PHYSICALADAPTERCAPS *c=q->pOutputData;RtlZeroMemory(c,sizeof(*c));c->NumExecutionNodes=A830_NODE_COUNT;
+        c->DxgkPhysicalAdapterHandle=a->Dxgk.DeviceHandle;
+        c->Flags.GpuMmuSupported=1;c->PagingNodeIndex=1;
+        return STATUS_SUCCESS;
+    }
+    if(q->Type==DXGKQAITYPE_QUERYSEGMENT4) {
+        if(q->OutputDataSize<sizeof(DXGK_QUERYSEGMENTOUT4))return STATUS_BUFFER_TOO_SMALL;
+        DXGK_QUERYSEGMENTOUT4 *s=q->pOutputData;
+        ULONG segments=2;
+        if(!s->pSegmentDescriptor){s->NbSegment=segments;return STATUS_SUCCESS;}
+        if(s->NbSegment<segments || s->SegmentDescriptorStride<sizeof(DXGK_SEGMENTDESCRIPTOR4))return STATUS_INVALID_PARAMETER;
+        DXGK_SEGMENTDESCRIPTOR4 *d=(PVOID)s->pSegmentDescriptor;RtlZeroMemory(d,sizeof(*d));
+        d->Flags.CpuVisible=1;
+        /* 显式声明支持 DirectFlip：dxgmms2 会累计带 DirectFlip 标志的段容量，
+           若总量为 0 则 VidMmUseDirectFlip() 返回 FALSE，导致 dxgkrnl 将
+           SupportDirectFlip 与 SupportMultiPlaneOverlay 全部清零。 */
+        d->Flags.DirectFlip=1;
+        /* Windows inventory compatibility: report this fixed driver-owned
+           pool as dedicated adapter memory. Backing remains pinned system DDR. */
+        d->Flags.PopulatedFromSystemMemory=0;
+        d->BaseAddress.QuadPart=A830_SEGMENT_ADDRESS;d->CpuTranslatedAddress.QuadPart=a->Memory.Segment.Physical;
+        d->Size=A830_SEGMENT_BYTES;d->CommitLimit=A830_SEGMENT_BYTES;
+         {
+            DXGK_SEGMENTDESCRIPTOR4 *aperture=(PVOID)((PUCHAR)s->pSegmentDescriptor+s->SegmentDescriptorStride);
+            RtlZeroMemory(aperture,sizeof(*aperture));aperture->Flags.Aperture=1;
+            aperture->Flags.CacheCoherent=1;
+            /* DWM 的 SHAREDPRIMARYSURFACE 与跨进程合成纹理需要 CPU 可见映射；
+               缺 CpuVisible 会让 VidMm 拒绝把它们放进该段。 */
+            aperture->Flags.CpuVisible=1;
+            aperture->Flags.DirectFlip=1;
+            aperture->BaseAddress.QuadPart=A830_SHARED_ADDRESS;
+            aperture->Size=aperture->CommitLimit=a->Memory.Shared.Bytes;
+        }
+        s->NbSegment=segments;s->PagingBufferSegmentId=0;s->PagingBufferSize=A830_DMA_BYTES;s->PagingBufferPrivateDataSize=sizeof(A830_DMA);
+        return STATUS_SUCCESS;
+    }
+    if(q->Type==DXGKQAITYPE_UMDRIVERPRIVATE) {
+        if(q->OutputDataSize<sizeof(ULONG))return STATUS_BUFFER_TOO_SMALL;
+        if(q->OutputDataSize>=sizeof(A830_ADAPTER_INFO)) {
+            A830_ADAPTER_INFO info={A830_ABI_VERSION,(3u)|((ULONG)a->Generation<<16),(ULONG)a->Failed,0x44050001};
+            RtlCopyMemory(q->pOutputData,&info,sizeof(info));return STATUS_SUCCESS;
+        }
+        *(PULONG)q->pOutputData=A830_ABI_VERSION;return STATUS_SUCCESS;
+    }
+    if(q->Type==DXGKQAITYPE_GPUVERSION) {
+        if(q->OutputDataSize<sizeof(DXGK_GPUVERSION))return STATUS_BUFFER_TOO_SMALL;
+        if(q->InputDataSize && (q->InputDataSize!=sizeof(UINT) || !q->pInputData || *(const UINT *)q->pInputData))return STATUS_INVALID_PARAMETER;
+        DXGK_GPUVERSION *v=q->pOutputData;RtlZeroMemory(v,sizeof(*v));
+        return RtlStringCchCopyW(v->GpuArchitecture,RTL_NUMBER_OF(v->GpuArchitecture),L"Adreno 830");
+    }
+    return STATUS_NOT_SUPPORTED;
+}
+NTSTATUS APIENTRY A830StandardAllocation(HANDLE adapter,DXGKARG_GETSTANDARDALLOCATIONDRIVERDATA *p) {
+
+    A830_RESOURCE r={A830_ABI_VERSION,0,0,0,0,0};UINT *pitch=NULL;
+    if(p->StandardAllocationType==D3DKMDT_STANDARDALLOCATION_STAGINGSURFACE && p->pCreateStagingSurfaceData) {
+        D3DKMDT_STAGINGSURFACEDATA *s=p->pCreateStagingSurfaceData;
+        r.Width=s->Width;r.Height=s->Height;r.Format=D3DDDIFMT_X8R8G8B8;pitch=&s->Pitch;
+    } else if(p->StandardAllocationType==D3DKMDT_STANDARDALLOCATION_SHADOWSURFACE && p->pCreateShadowSurfaceData) {
+        D3DKMDT_SHADOWSURFACEDATA *s=p->pCreateShadowSurfaceData;
+        r.Width=s->Width;r.Height=s->Height;r.Format=s->Format;pitch=&s->Pitch;
+    } else if(p->StandardAllocationType==D3DKMDT_STANDARDALLOCATION_SHAREDPRIMARYSURFACE && p->pCreateSharedPrimarySurfaceData) {
+        D3DKMDT_SHAREDPRIMARYSURFACEDATA *s=p->pCreateSharedPrimarySurfaceData;
+        if(s->VidPnSourceId>1)return STATUS_INVALID_PARAMETER;
+        r.Width=s->Width;r.Height=s->Height;r.Format=s->Format;
+    } else return STATUS_NOT_SUPPORTED;
+    if(adapter &&
+        p->StandardAllocationType!=D3DKMDT_STANDARDALLOCATION_SHAREDPRIMARYSURFACE)r.Flags=1;
+    if(!A830ScanoutFormat(r.Format))return STATUS_NOT_SUPPORTED;
+    /* SHAREDPRIMARYSURFACE（r.Flags==0）走 Aperture 段，容量是 Shared.Bytes；
+       只有 staging/shadow（r.Flags==1）才受 64MB dedicated 段约束。
+       原来对 SHAREDPRIMARY 误用了 A830_SEGMENT_BYTES(64MB)，而 DWM 三缓冲全屏
+       primary 需要 3*31.05MB≈93MB，会被这条 limit 直接挡死。 */
+    ULONGLONG limit=(r.Flags&1)?GPU_BUFFER_LIMIT:
+        (adapter?((A830_ADAPTER *)adapter)->Memory.Shared.Bytes:A830_SEGMENT_BYTES);
+    if(adapter && (r.Flags&1) && ((A830_ADAPTER *)adapter)->Memory.Shared.Bytes<limit)
+        limit=((A830_ADAPTER *)adapter)->Memory.Shared.Bytes;
+    if(!r.Width || !r.Height || r.Width>limit/4)return STATUS_INVALID_PARAMETER;
+    r.Pitch=(r.Width*4+255)&~255u;
+    if(r.Height>limit/r.Pitch)return STATUS_INVALID_PARAMETER;
+    r.Size=r.Pitch*r.Height;
+
+    if(p->pAllocationPrivateDriverData && p->AllocationPrivateDriverDataSize<sizeof(r))return STATUS_BUFFER_TOO_SMALL;
+    p->AllocationPrivateDriverDataSize=sizeof(r);p->ResourcePrivateDriverDataSize=0;
+    if(p->pAllocationPrivateDriverData){RtlCopyMemory(p->pAllocationPrivateDriverData,&r,sizeof(r));if(pitch)*pitch=r.Pitch;}
+    return STATUS_SUCCESS;
+}

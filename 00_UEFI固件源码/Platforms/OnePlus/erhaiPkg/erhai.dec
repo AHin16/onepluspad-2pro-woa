@@ -1,0 +1,11 @@
+[Defines]
+  DEC_SPECIFICATION = 0x00010005
+  PACKAGE_NAME = erhaiPkg
+  PACKAGE_GUID = 7C4E1F52-3B8D-4A61-9E27-5D0C8B41A6E3
+  PACKAGE_VERSION = 0.1
+
+[Includes]
+  Include
+
+[LibraryClasses]
+  WindowsKernelPatchLib|Include/Library/WindowsKernelPatchLib.h

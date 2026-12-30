@@ -1,0 +1,24 @@
+[Version]
+Signature="$WINDOWS NT$"
+Class=System
+ClassGuid={4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider=%Provider%
+DriverVer=12/15/2026,26.12.15.1
+CatalogFile=erhai_ebat_null.cat
+PnpLockdown=1
+
+[Manufacturer]
+%Manufacturer%=Erhai,NTARM64.10.0...22000
+
+[Erhai.NTARM64.10.0...22000]
+%DeviceDesc%=ErhaiNull,ACPI\ERBT8750
+
+[ErhaiNull.NT]
+
+[ErhaiNull.NT.Services]
+AddService=,2
+
+[Strings]
+Provider="ErhaiWoA"
+Manufacturer="OnePlus"
+DeviceDesc="OnePlus Pad 2 Pro Legacy Battery ACPI Stub"

@@ -1,0 +1,63 @@
+[Version]
+Signature="$WINDOWS NT$"
+Class=System
+ClassGuid={4D36E97D-E325-11CE-BFC1-08002BE10318}
+Provider=%ProviderString%
+DriverVer=12/05/2026,26.12.5.700
+CatalogFile=qcom_cam.cat
+PnpLockdown=1
+
+[DestinationDirs]
+DriverCopy=13
+
+[SourceDisksNames]
+1=%DiskDesc%,,,
+
+[SourceDisksFiles]
+qcom_cam.sys=1
+qcom_cam_gpu.exe=1
+
+[Manufacturer]
+%ManufacturerString%=Qualcomm,NTARM64.10.0...22000
+
+[Qualcomm.NTARM64.10.0...22000]
+%DeviceDesc%=qcom_cam,ROOT\QCOM_CAM
+
+[qcom_cam.NT]
+CopyFiles=DriverCopy
+
+[qcom_cam.NT.Services]
+AddService=qcom_cam,0x2,Service
+AddService=qcom_cam_gpu,0,GpuService
+
+[Service]
+DisplayName=%ServiceDesc%
+ServiceType=1
+StartType=3
+ErrorControl=1
+ServiceBinary=%13%\qcom_cam.sys
+Dependencies=qcom_smmu
+
+[GpuService]
+DisplayName="Qualcomm Camera GPU Processor"
+ServiceType=16
+StartType=2
+ErrorControl=1
+ServiceBinary=%13%\qcom_cam_gpu.exe
+
+[qcom_cam.NT.Wdf]
+KmdfService=qcom_cam,Wdf
+
+[Wdf]
+KmdfLibraryVersion=1.33
+
+[DriverCopy]
+qcom_cam.sys
+qcom_cam_gpu.exe
+
+[Strings]
+ProviderString="OnePlus Pad 2 Pro WOA"
+ManufacturerString="Qualcomm"
+DeviceDesc="Qualcomm SM8750 Camera Controller"
+ServiceDesc="Qualcomm SM8750 Camera Controller Driver"
+DiskDesc="OnePlus Pad 2 Pro Camera Driver"

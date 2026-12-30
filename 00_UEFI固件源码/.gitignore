@@ -1,0 +1,10 @@
+__pycache__
+.vscode
+Build
+bootpayload.bin
+BootShim.bin
+BootShim.elf
+erhai.img
+BootShim/BootShim.bin
+BootShim/BootShim.elf
+*:Zone.Identifier

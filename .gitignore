@@ -1,9 +1,9 @@
 # 构建中间产物
-build/
-out/
-obj/
-bin/
-stage/
+/build/
+/out/
+/obj/
+/bin/
+/stage/
 *.o
 *.obj
 *.pdb

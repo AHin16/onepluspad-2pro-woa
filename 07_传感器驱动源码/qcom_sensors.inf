@@ -1,0 +1,78 @@
+[Version]
+Signature="$WINDOWS NT$"
+Class=HIDClass
+ClassGuid={745A17A0-74D3-11D0-B6FE-00A0C90F57DA}
+Provider=%ProviderString%
+DriverVer=11/16/2026,26.11.16.0
+CatalogFile=qcom_sensors.cat
+PnpLockdown=1
+
+[DestinationDirs]
+KMDriverCopy=13
+
+[SourceDisksNames]
+1=%DiskDesc%,,,
+
+[SourceDisksFiles]
+qcom_sensors.sys=1
+qcom_sensors.exe=1
+
+[Manufacturer]
+%ManufacturerString%=Qualcomm,NTARM64.10.0...22000
+
+[Qualcomm.NTARM64.10.0...22000]
+%DeviceDesc%=qcom_sensors, ACPI\HMRS0001
+
+[qcom_sensors.NT]
+Include=MsHidKmdf.inf
+Needs=MsHidKmdf.NT
+CopyFiles=KMDriverCopy
+
+[qcom_sensors.NT.Filters]
+AddFilter=qcom_sensors,,qcom_sensors_Filter_Install
+
+[qcom_sensors_Filter_Install]
+FilterPosition=Lower
+
+[qcom_sensors.NT.HW]
+Include=MsHidKmdf.inf
+Needs=MsHidKmdf.NT.HW
+
+[qcom_sensors.NT.Services]
+Include=MsHidKmdf.inf
+Needs=MsHidKmdf.NT.Services
+AddService=qcom_sensors,0,qcom_sensors_Service_Inst
+AddService=QcomSensors,0,QcomSensors_Service_Inst
+
+[qcom_sensors_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %13%\qcom_sensors.sys
+
+[QcomSensors_Service_Inst]
+DisplayName    = %SensorServiceDesc%
+ServiceType    = 16
+StartType      = 2
+ErrorControl   = 1
+ServiceBinary  = %13%\qcom_sensors.exe
+Dependencies   = sia9177,qcom_keys
+
+[qcom_sensors.NT.Wdf]
+KmdfService=qcom_sensors, qcom_sensors_wdfsect
+
+[qcom_sensors_wdfsect]
+KmdfLibraryVersion=1.33
+
+[KMDriverCopy]
+qcom_sensors.sys
+qcom_sensors.exe
+
+[Strings]
+ProviderString     = "AnyLaySys"
+ManufacturerString = "Qualcomm"
+DeviceDesc         = "Qualcomm Sensors"
+ServiceDesc        = "Qualcomm Sensor Driver"
+SensorServiceDesc  = "Qualcomm Sensor Service"
+DiskDesc           = "AnyLaySys Sensor Driver"

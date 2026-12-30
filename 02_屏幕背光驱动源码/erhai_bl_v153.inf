@@ -1,0 +1,44 @@
+[Version]
+Signature="$WINDOWS NT$"
+Class=System
+ClassGuid={4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider=%Provider%
+DriverVer=12/11/2026,1.0.0.3
+CatalogFile=erhai_bl.cat
+
+[Manufacturer]
+%Mfg%=Models,NTARM64
+
+[Models.NTARM64]
+%Device%=Install,ACPI\ERBL8868
+
+[DestinationDirs]
+CopyFiles=12
+
+[SourceDisksNames]
+1=%Disk%,,,
+
+[SourceDisksFiles]
+erhai_bl.sys=1
+
+[Install.NT]
+CopyFiles=CopyFiles
+
+[CopyFiles]
+erhai_bl.sys
+
+[Install.NT.Services]
+AddService=erhai_bl,0x00000002,Service
+
+[Service]
+DisplayName=%Device%
+ServiceType=1
+StartType=3
+ErrorControl=1
+ServiceBinary=%12%\erhai_bl.sys
+
+[Strings]
+Provider="Erhai WoA"
+Mfg="Kinetic"
+Device="OnePlus Pad 2 Pro Dual KTZ8868 Backlight"
+Disk="Erhai Backlight Driver"

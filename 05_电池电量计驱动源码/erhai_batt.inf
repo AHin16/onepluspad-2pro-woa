@@ -1,0 +1,46 @@
+[Version]
+Signature="$WINDOWS NT$"
+Class=Battery
+ClassGuid={72631e54-78a4-11d0-bcf7-00aa00b7b32a}
+Provider=%ProviderString%
+DriverVer=12/23/2026,26.12.23.204
+CatalogFile=erhai_batt.cat
+PnpLockdown=1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskDesc%,,,
+
+[SourceDisksFiles]
+erhai_batt.sys = 1
+
+[Manufacturer]
+%ManufacturerString% = Erhai, NTARM64.10.0...22000
+
+[Erhai.NTARM64.10.0...22000]
+%DeviceDesc% = erhai_batt_Device, ACPI\HMRB0001
+
+[erhai_batt_Device.NT]
+CopyFiles = erhai_batt_CopyFiles
+
+[erhai_batt_CopyFiles]
+erhai_batt.sys
+
+[erhai_batt_Device.NT.Services]
+AddService = erhai_batt, 0x00000002, erhai_batt_Service
+
+[erhai_batt_Service]
+DisplayName   = %ServiceDesc%
+ServiceType   = 1
+StartType     = 3
+ErrorControl  = 1
+ServiceBinary = %13%\erhai_batt.sys
+
+[Strings]
+ProviderString     = "Cc"
+ManufacturerString = "Cc"
+DiskDesc           = "OnePlus Pad 2 Pro Battery Driver (Cc)"
+DeviceDesc         = "OnePlus Pad 2 Pro ADSP Battery (Cc)"
+ServiceDesc        = "OnePlus Pad 2 Pro ADSP Battery Driver (Cc)"
