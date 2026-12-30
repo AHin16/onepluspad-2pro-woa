@@ -1,83 +1,118 @@
-name: 问题反馈
-description: 报告一个可复现的问题，例如黑屏、卡死、某个功能不可用。
-title: "[问题] "
+name: 🐛 Bug 反馈
+description: 报告可复现的驱动故障、硬件异常、UEFI 启动问题或源码编译问题
+title: "[Bug] "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        感谢反馈。请尽量把下面的信息填完整，缺少关键信息的报告很难定位。
-        **提交前请先搜索已有 Issue，避免重复。**
+        感谢反馈！请尽量补充完整设备、版本与复现路径，便于快速定位根因。
+        提交前请先搜索已有 [Issues](https://github.com/zlj857857-alt/onepluspad-2pro-woa/issues) 并对照首页 [硬件支持](https://github.com/zlj857857-alt/onepluspad-2pro-woa#硬件支持) 状态。
+
   - type: dropdown
-    id: area
+    id: module
     attributes:
-      label: 问题属于哪个部分
+      label: 涉及模块 / 子系统
+      description: 选择最接近问题所在的硬件或源码模块
       options:
-        - 显示 / 显卡
-        - 视频硬解
-        - 传感器 / 自动旋转
-        - 亮度 / 音量
-        - 触控 / 按键
-        - Wi-Fi / 蓝牙
-        - 充电 / 电源
-        - 相机
-        - 系统启动 / UEFI
-        - 安装流程
-        - 其他
+        - "UEFI 固件 / 启动（00_UEFI固件源码）"
+        - "显卡 / 高刷 / 分辨率 / 视频硬解（qcom_gpu）"
+        - "USB-C 外接 DP 投屏（qcom_gpu / sia9177）"
+        - "屏幕背光 / 息屏唤醒（erhai_bl）"
+        - "多点触控 / 原装手写笔（erhai_touch）"
+        - "原装磁吸键盘 / 触控板 / 蓝牙桥接（erhai_pogo_kb）"
+        - "实体按键（erhai_btn / qcom_keys）"
+        - "音频扬声器 / 麦克风 / 手电筒（sia9177）"
+        - "电池电量 / 快充 / USB-C 扩展坞（erhai_batt / sia9177）"
+        - "Wi-Fi 7 无线网卡（qcom_wlan）"
+        - "蓝牙控制器（qcom_bt）"
+        - "传感器 / 自动旋屏（qcom_sensors）"
+        - "前后摄像头（qcom_cam）"
+        - "CPU / DDR 调频 / 温控 / NPU / SMMU"
+        - "源码编译 / 构建脚本问题"
+        - "其他"
     validations:
       required: true
-  - type: textarea
-    id: what-happened
+
+  - type: dropdown
+    id: device
     attributes:
-      label: 现象
-      description: 发生了什么，尽量写清楚看到的结果。
-      placeholder: 例如：插入充电器后电量不涨，反复断开重连。
+      label: 机型
+      options:
+        - "一加平板 2 Pro (OPD2413)"
+        - "OPPO Pad 4 Pro (OPD2409)"
+        - "仅编译环境（不涉及真机）"
     validations:
       required: true
+
+  - type: dropdown
+    id: source
+    attributes:
+      label: 驱动 / 固件来源
+      options:
+        - "GitHub Releases 官方发布包"
+        - "从本仓库源码自行编译"
+        - "不确定 / 其他"
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: 版本号或 Commit 哈希
+      description: 使用发布包请填写 Release 标签或压缩包版本号；自行编译请填写 git commit 哈希（如 `32ba055`）
+      placeholder: 例如：v3-drivers-20261226 / commit 32ba055
+    validations:
+      required: true
+
+  - type: input
+    id: os-env
+    attributes:
+      label: 系统与外设环境
+      description: Windows 11 版本号（推荐 26H1 ARM64）、是否处于免测试模式、外接设备及供电情况
+      placeholder: 例如：Windows 11 26H1 ARM64 (Build 28000)，testsigning=No，直连 PD 充电器
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述与实际现象
+      description: 描述实际发生了什么，以及你期望的正常表现。若是蓝屏或设备管理器感叹号，请写明停止代码 / Error Code。
+      placeholder: |
+        - 实际现象：
+        - 期望表现：
+        - 复现频率（必现 / 偶现）：
+    validations:
+      required: true
+
   - type: textarea
     id: steps
     attributes:
       label: 复现步骤
-      description: 按顺序写，能稳定重复最好。
+      description: 按顺序列出最小可复现步骤（若是源码编译报错，请贴出执行的构建命令）
       placeholder: |
-        1. 进入桌面
-        2. 打开某个应用
-        3. 观察到画面缺失
+        1. ...
+        2. ...
+        3. ...
     validations:
       required: true
-  - type: input
-    id: version
-    attributes:
-      label: 使用的版本
-      description: 来自 Release 标签名或驱动版本号。
-      placeholder: 例如：Release 标签名与驱动套件版本
-    validations:
-      required: true
-  - type: textarea
-    id: environment
-    attributes:
-      label: 环境
-      description: 机型、内存与存储容量、Windows 版本、是否扩展坞供电、外接了什么。
-      placeholder: |
-        - 机型：一加平板 2 Pro
-        - 容量：12 GB / 512 GB
-        - 系统：Windows 11 ARM64 的具体版本
-        - 外接：扩展坞 + 键鼠，供电方式
-    validations:
-      required: true
+
   - type: textarea
     id: logs
     attributes:
-      label: 日志或截图
-      description: 可直接拖图片进来。不要把整份系统日志贴满，只保留相关片段。
+      label: 日志、报错原文或截图
+      description: 可直接拖入截图，或贴出关键的编译报错、Event Viewer / Minidump / 设备管理器状态片段
+      placeholder: 在此粘贴关键日志或拖入截图...
     validations:
       required: false
+
   - type: checkboxes
-    id: confirm
+    id: checklist
     attributes:
-      label: 确认
+      label: 提交前确认
       options:
-        - label: 我已经搜索过已有 Issue，没有找到相同问题。
+        - label: 我已搜索过已有 Issues，确认不是重复反馈
           required: true
-        - label: 我使用的是 Release 中的版本，不是自行混合的驱动。
-          required: false
+        - label: 我已尽量提供准确的版本号、环境信息与复现步骤
+          required: true
